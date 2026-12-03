@@ -2,21 +2,34 @@ pipeline {
     agent any
 
     stages {
-        stage('Build') {
+        stage('Install packages') {
             steps {
-                writeFile file: 'hello.txt', text: 'Built by Jenkins\n'
+                sh '''
+                    "$HOME/.local/bin/uv" venv --clear --python 3.12 .venv
+                    "$HOME/.local/bin/uv" pip install --python .venv/bin/python -r requirements.txt
+                '''
             }
         }
 
-        stage('Test') {
+        stage('Check Python code') {
             steps {
-                sh 'grep -Fx "Built by Jenkins" hello.txt'
+                sh '.venv/bin/python -m compileall -q app.py'
             }
         }
 
-        stage('Archive') {
+        stage('Test website health') {
             steps {
-                archiveArtifacts artifacts: 'hello.txt'
+                sh '''
+.venv/bin/python - <<'PY'
+from app import app
+
+client = app.test_client()
+response = client.get("/health")
+
+assert response.status_code == 200, f"Expected HTTP 200, got {response.status_code}"
+print("Website health test passed!")
+PY
+                '''
             }
         }
     }
