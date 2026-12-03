@@ -28,7 +28,12 @@ response = client.get("/health")
 
 assert response.status_code == 200, f"Expected HTTP 200, got {response.status_code}"
 print("Website health test passed!")
+
+homepage = client.get("/")
+assert homepage.status_code == 200, f"Homepage returned HTTP {homepage.status_code}"
+print("Homepage test passed!")
 PY
+
                 '''
             }
         }
