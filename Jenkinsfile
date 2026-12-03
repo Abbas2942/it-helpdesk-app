@@ -1,6 +1,14 @@
 pipeline {
     agent any
 
+    parameters {
+        choice(
+            name: 'TEST_SUITE',
+            choices: ['Quick', 'Full'],
+            description: 'Choose which Helpdesk tests to run'
+        )
+    }
+
     stages {
         stage('Install packages') {
             steps {
@@ -17,7 +25,7 @@ pipeline {
             }
         }
 
-        stage('Test website health') {
+        stage('Test Helpdesk app') {
             steps {
                 sh '''
 .venv/bin/python - <<'PY'
@@ -42,6 +50,10 @@ with TemporaryDirectory() as temp_dir:
     assert homepage.status_code == 200, f"Homepage returned HTTP {homepage.status_code}"
     print("Homepage test passed!")
 
+    if os.environ.get("TEST_SUITE") == "Quick":
+        print("Quick checks passed. Skipping ticket creation test.")
+        raise SystemExit(0)
+
     ticket = {
         "server": "lab-server-01",
         "issue": "Disk space is low",
@@ -61,7 +73,6 @@ with TemporaryDirectory() as temp_dir:
     assert saved_tickets == expected, f"Unexpected saved tickets: {saved_tickets!r}"
     print("Ticket creation test passed!")
 PY
-
                 '''
             }
         }
