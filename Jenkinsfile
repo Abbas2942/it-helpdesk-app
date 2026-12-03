@@ -20,18 +20,46 @@ pipeline {
         stage('Test website health') {
             steps {
                 sh '''
-.venv/bin/python - <<'PY'
-from app import app
+..venv/bin/python - <<'PY'
+import os
+import sqlite3
+from contextlib import closing
+from tempfile import TemporaryDirectory
 
-client = app.test_client()
-response = client.get("/health")
+with TemporaryDirectory() as temp_dir:
+    db_path = os.path.join(temp_dir, "tickets.db")
+    os.environ["DB_PATH"] = db_path
 
-assert response.status_code == 200, f"Expected HTTP 200, got {response.status_code}"
-print("Website health test passed!")
+    from app import app
 
-homepage = client.get("/")
-assert homepage.status_code == 200, f"Homepage returned HTTP {homepage.status_code}"
-print("Homepage test passed!")
+    client = app.test_client()
+
+    health = client.get("/health")
+    assert health.status_code == 200, f"Health returned HTTP {health.status_code}"
+    print("Website health test passed!")
+
+    homepage = client.get("/")
+    assert homepage.status_code == 200, f"Homepage returned HTTP {homepage.status_code}"
+    print("Homepage test passed!")
+
+    ticket = {
+        "server": "lab-server-01",
+        "issue": "Disk space is low",
+        "priority": "High",
+    }
+
+    response = client.post("/add", data=ticket)
+    assert response.status_code == 302, f"Expected redirect, got HTTP {response.status_code}"
+    assert response.headers.get("Location") == "/", "Expected redirect to homepage"
+
+    with closing(sqlite3.connect(db_path)) as conn:
+        saved_tickets = conn.execute(
+            "SELECT server, issue, priority, status FROM tickets"
+        ).fetchall()
+
+    expected = [("lab-server-01", "Disk space is low", "High", "Open")]
+    assert saved_tickets == expected, f"Unexpected saved tickets: {saved_tickets!r}"
+    print("Ticket creation test passed!")
 PY
 
                 '''
