@@ -20,7 +20,7 @@ pipeline {
         stage('Test website health') {
             steps {
                 sh '''
-..venv/bin/python - <<'PY'
+.venv/bin/python - <<'PY'
 import os
 import sqlite3
 from contextlib import closing
