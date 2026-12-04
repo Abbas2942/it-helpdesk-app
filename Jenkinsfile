@@ -80,7 +80,30 @@ PY
         stage('Build Docker image') {
             steps {
                 sh 'docker build -t "it-helpdesk-app:jenkins-$BUILD_NUMBER" .'
+                    stage('Smoke test Docker image') {
+            steps {
+                sh '''
+                    set -eu
+
+                    container_id=$(docker run -d "it-helpdesk-app:jenkins-$BUILD_NUMBER")
+                    trap 'docker rm -f "$container_id" >/dev/null 2>&1 || true' EXIT
+
+                    for attempt in $(seq 1 15); do
+                        if docker exec "$container_id" python -c \
+                            'import urllib.request; r = urllib.request.urlopen("http://127.0.0.1:5000/health", timeout=2); assert r.status == 200' \
+                            >/dev/null 2>&1; then
+                            echo "Docker smoke test passed: /health returned HTTP 200"
+                            exit 0
+                        fi
+                        sleep 1
+                    done
+
+                    echo "Docker smoke test failed: /health did not return HTTP 200"
+                    docker logs "$container_id"
+                    exit 1
+                '''
             }
+         }
         }
     }
 }
