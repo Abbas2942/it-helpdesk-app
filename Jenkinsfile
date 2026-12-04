@@ -81,8 +81,7 @@ with TemporaryDirectory() as temp_dir:
 PY
                 '''
             }
-        }             
-        
+        }
 
         stage('Build Docker image') {
             steps {
