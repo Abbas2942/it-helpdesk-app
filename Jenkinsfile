@@ -25,13 +25,7 @@ pipeline {
             }
         }
 
-        stage('Test Helpdesk app') {         
-            
-            
-            steps {
-                sh 'docker build -t "it-helpdesk-app:jenkins-$BUILD_NUMBER" .'
-            }
-        }
+        stage('Test Helpdesk app') {
             steps {
                 sh '''
 .venv/bin/python - <<'PY'
@@ -90,4 +84,3 @@ PY
         }
     }
 }
- 
