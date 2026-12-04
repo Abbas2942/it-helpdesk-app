@@ -1,11 +1,20 @@
 pipeline {
     agent any
 
+    options {
+        disableConcurrentBuilds()
+    }
+
     parameters {
         choice(
             name: 'TEST_SUITE',
             choices: ['Quick', 'Full'],
             description: 'Choose which Helpdesk tests to run'
+        )
+        booleanParam(
+            name: 'DEPLOY_TO_MINIKUBE',
+            defaultValue: false,
+            description: 'Deploy this build to my local Minikube cluster'
         )
     }
 
@@ -104,6 +113,35 @@ PY
                     echo "Docker smoke test failed: /health did not return HTTP 200"
                     docker logs "$container_id"
                     exit 1
+                '''
+            }
+        }
+
+        stage('Deploy to Minikube') {
+            when {
+                expression { params.DEPLOY_TO_MINIKUBE }
+            }
+            steps {
+                sh '''
+                    set -eu
+
+                    image="it-helpdesk-app:jenkins-$BUILD_NUMBER"
+                    image_archive=$(mktemp)
+                    trap 'rm -f "$image_archive"' EXIT
+
+                    docker image save -o "$image_archive" "$image"
+                    docker exec -i minikube ctr --namespace k8s.io \
+                        images import - < "$image_archive"
+
+                    docker exec minikube /usr/local/bin/kubectl \
+                        --kubeconfig=/etc/kubernetes/admin.conf -n default \
+                        set image deployment/helpdesk-jenkins "*=$image"
+
+                    docker exec minikube /usr/local/bin/kubectl \
+                        --kubeconfig=/etc/kubernetes/admin.conf -n default \
+                        rollout status deployment/helpdesk-jenkins --timeout=120s
+
+                    echo "Minikube rollout completed for $image"
                 '''
             }
         }
