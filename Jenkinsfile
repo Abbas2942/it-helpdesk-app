@@ -25,7 +25,13 @@ pipeline {
             }
         }
 
-        stage('Test Helpdesk app') {
+        stage('Test Helpdesk app') {         
+            
+            
+            steps {
+                sh 'docker build -t "it-helpdesk-app:jenkins-$BUILD_NUMBER" .'
+            }
+        }
             steps {
                 sh '''
 .venv/bin/python - <<'PY'
@@ -75,6 +81,14 @@ with TemporaryDirectory() as temp_dir:
 PY
                 '''
             }
+        }             
+        
+
+        stage('Build Docker image') {
+            steps {
+                sh 'docker build -t "it-helpdesk-app:jenkins-$BUILD_NUMBER" .'
+            }
         }
     }
 }
+ 
